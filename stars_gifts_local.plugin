@@ -1,0 +1,315 @@
+# -*- coding: utf-8 -*-
+"""Local-only Stars and gifts showcase for exteraGram.
+
+This plugin only renders previews on the current device. It does not send
+messages, gifts, Stars payments, API requests, or modify Telegram data.
+"""
+
+from typing import Any, Dict, List
+
+from base_plugin import BasePlugin, MenuItemData, MenuItemType
+from ui.settings import Header, Divider, Input, Selector, EditText, Text
+from ui.alert import AlertDialogBuilder
+from client_utils import get_last_fragment
+
+from android.view import Gravity
+from android.widget import LinearLayout, TextView
+from android.graphics import Color, Typeface
+from android.graphics.drawable import GradientDrawable
+from org.telegram.messenger import AndroidUtilities
+
+
+__id__ = "stars_gifts_local"
+__name__ = "Stars & Gifts Local"
+__description__ = "Локальная витрина подарков и Stars-превью. Ничего не отправляет и не оплачивает."
+__author__ = "Local demo"
+__version__ = "1.0.0"
+__icon__ = "exteraPlugins/1"
+__app_version__ = ">=12.5.1"
+__sdk_version__ = ">=1.4.4.3"
+__category__ = ["appearance", "fun"]
+
+
+GIFT_STYLES = ["Pepe Cryo", "Pepe Classic", "Rocket", "Trophy", "Star"]
+GIFT_EMOJIS = ["🐸", "🐸", "🚀", "🏆", "⭐"]
+
+
+class StarsGiftsLocalPlugin(BasePlugin):
+    """A harmless local mockup viewer; no network or send hooks are registered."""
+
+    def on_plugin_load(self):
+        # Profile action: open a mock showcase on this device only.
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.PROFILE_ACTION_MENU,
+                text="Витрина подарков · локально",
+                subtext="Личный макет, виден только на этом устройстве",
+                icon="msg_gift",
+                priority=5,
+                on_click=self._on_profile_menu,
+            )
+        )
+
+        # Chat action: show a stylized Stars-message mockup, never send it.
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.CHAT_ACTION_MENU,
+                text="Демо-сообщение за Stars",
+                subtext="Предпросмотр без оплаты и отправки",
+                icon="msg_star",
+                priority=5,
+                on_click=self._on_stars_menu,
+            )
+        )
+
+        # Message context action: render a local NFT-style gift preview.
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+                text="NFT-подарок · локальный просмотр",
+                subtext="Не создаёт и не отправляет подарок",
+                icon="msg_gift",
+                priority=5,
+                on_click=self._on_gift_menu,
+            )
+        )
+        self.logger.info("Stars & Gifts Local loaded; local previews only")
+
+    def create_settings(self) -> List[Any]:
+        return [
+            Header(text="Локальная витрина профиля"),
+            Text(
+                text="Все значения используются только в предпросмотре на этом устройстве. Профиль Telegram и баланс Stars не меняются.",
+                icon="msg_info",
+            ),
+            Input(
+                key="stars_total",
+                text="Stars в макете",
+                default="250000",
+                subtext="Например: 250000",
+                icon="msg_star",
+            ),
+            Selector(
+                key="gift_count",
+                text="Количество карточек подарков",
+                default=1,
+                items=["1 подарок", "2 подарка", "3 подарка", "4 подарка", "5 подарков"],
+                icon="msg_gift",
+            ),
+            Selector(
+                key="gift_style",
+                text="Внешний вид подарка",
+                default=0,
+                items=GIFT_STYLES,
+                icon="msg_emoji",
+            ),
+            Input(
+                key="gift_name",
+                text="Название / номер",
+                default="Ice Cream #285847",
+                icon="msg_edit",
+            ),
+            Input(
+                key="gift_model",
+                text="Модель",
+                default="Cryo Pepe",
+                icon="msg_edit",
+            ),
+            Input(
+                key="gift_backdrop",
+                text="Фон",
+                default="French Violet",
+                icon="msg_edit",
+            ),
+            Input(
+                key="gift_symbol",
+                text="Символ",
+                default="Watermelon",
+                icon="msg_edit",
+            ),
+            Divider(text="Предпросмотр сообщения за Stars"),
+            Input(
+                key="stars_price",
+                text="Количество Stars в макете",
+                default="10000",
+                icon="msg_star",
+            ),
+            EditText(
+                key="stars_message",
+                hint="Текст демонстрационного сообщения",
+                default="Павел Дуров, когда новые подарки?",
+                multiline=True,
+                max_length=220,
+            ),
+            Text(
+                text="Открой меню профиля для витрины, меню чата для Stars-превью или контекстное меню сообщения для NFT-карточки. Ничего не отправляется.",
+                icon="msg_info",
+            ),
+        ]
+
+    # ---- Menu callbacks -------------------------------------------------
+
+    def _on_profile_menu(self, context: Dict[str, Any]):
+        self._show_preview(context, "profile")
+
+    def _on_stars_menu(self, context: Dict[str, Any]):
+        self._show_preview(context, "stars")
+
+    def _on_gift_menu(self, context: Dict[str, Any]):
+        self._show_preview(context, "gift")
+
+    # ---- Small UI helpers ----------------------------------------------
+
+    def _dp(self, value: int) -> int:
+        return int(AndroidUtilities.dp(value))
+
+    def _text(self, activity, value: str, size: int = 14, color: str = "#F4F4FA", bold: bool = False):
+        view = TextView(activity)
+        view.setText(str(value))
+        view.setTextSize(float(size))
+        view.setTextColor(Color.parseColor(color))
+        if bold:
+            view.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        view.setPadding(self._dp(2), self._dp(4), self._dp(2), self._dp(4))
+        return view
+
+    def _rounded(self, color: str, radius: int = 18):
+        drawable = GradientDrawable()
+        drawable.setColor(Color.parseColor(color))
+        drawable.setCornerRadius(float(self._dp(radius)))
+        return drawable
+
+    def _column(self, activity, padding: int = 14, color: str = "#171923"):
+        view = LinearLayout(activity)
+        view.setOrientation(LinearLayout.VERTICAL)
+        view.setPadding(self._dp(padding), self._dp(padding), self._dp(padding), self._dp(padding))
+        view.setBackground(self._rounded(color, 20))
+        view.setMinimumWidth(self._dp(280))
+        return view
+
+    def _add_text(self, parent, child, top: int = 0):
+        params = LinearLayout.LayoutParams(-1, -2)
+        if top:
+            params.topMargin = self._dp(top)
+        parent.addView(child, params)
+
+    def _number(self, key: str, default: str) -> str:
+        raw = str(self.get_setting(key, default)).strip()
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        if not digits:
+            digits = "0"
+        try:
+            value = max(0, min(int(digits), 999999999))
+        except Exception:
+            value = int(default)
+        return format(value, ",").replace(",", " ")
+
+    def _gift_count(self) -> int:
+        try:
+            return max(1, min(int(self.get_setting("gift_count", 1)) + 1, 5))
+        except Exception:
+            return 2
+
+    def _gift_style(self):
+        try:
+            index = int(self.get_setting("gift_style", 0))
+        except Exception:
+            index = 0
+        index = max(0, min(index, len(GIFT_STYLES) - 1))
+        return GIFT_STYLES[index], GIFT_EMOJIS[index]
+
+    def _gift_tile(self, activity, index: int):
+        style, emoji = self._gift_style()
+        title = str(self.get_setting("gift_name", "Ice Cream #285847")).strip() or "My Gift"
+        model = str(self.get_setting("gift_model", "Cryo Pepe")).strip() or style
+        backdrop = str(self.get_setting("gift_backdrop", "French Violet")).strip() or "Violet"
+        symbol = str(self.get_setting("gift_symbol", "Watermelon")).strip() or "Star"
+
+        tile = self._column(activity, 12, "#7138B8" if index % 2 == 0 else "#56339D")
+        tile.setBackground(self._rounded("#7138B8" if index % 2 == 0 else "#56339D", 18))
+        tile.setGravity(Gravity.CENTER_HORIZONTAL)
+        self._add_text(tile, self._text(activity, "ЛОКАЛЬНЫЙ NFT-МАКЕТ", 10, "#EAD8FF", True))
+        art = self._text(activity, emoji, 38, "#FFFFFF", True)
+        art.setGravity(Gravity.CENTER)
+        self._add_text(tile, art, 2)
+        self._add_text(tile, self._text(activity, title if index == 0 else f"{title} · {index + 1}", 16, "#FFFFFF", True), 4)
+        self._add_text(tile, self._text(activity, f"Model   {model}", 13, "#F1E5FF"), 2)
+        self._add_text(tile, self._text(activity, f"Backdrop   {backdrop}", 13, "#E7D7FA"), 0)
+        self._add_text(tile, self._text(activity, f"Symbol   {symbol}", 13, "#E7D7FA"), 0)
+        return tile
+
+    def _build_profile_view(self, activity):
+        root = self._column(activity, 16, "#11131B")
+        banner = self._text(activity, "ЛОКАЛЬНЫЙ ПРОСМОТР · НЕ ВИДЕН ДРУГИМ", 10, "#F2C879", True)
+        banner.setGravity(Gravity.CENTER)
+        self._add_text(root, banner)
+        self._add_text(root, self._text(activity, "Моя витрина", 22, "#FFFFFF", True), 6)
+        stars = self._number("stars_total", "250000")
+        stars_view = self._text(activity, f"⭐  {stars} Stars", 20, "#F8D56E", True)
+        self._add_text(root, stars_view, 6)
+        self._add_text(root, self._text(activity, "Подарки", 16, "#FFFFFF", True), 12)
+        count = self._gift_count()
+        for index in range(count):
+            self._add_text(root, self._gift_tile(activity, index), 8)
+        self._add_text(root, self._text(activity, "Эти карточки существуют только в этом окне предпросмотра.", 11, "#AEB2C3"), 10)
+        return root
+
+    def _build_gift_view(self, activity):
+        root = self._column(activity, 16, "#11131B")
+        banner = self._text(activity, "ЛОКАЛЬНОЕ NFT-ПРЕВЬЮ · НИЧЕГО НЕ ОТПРАВЛЯЕТСЯ", 10, "#F2C879", True)
+        banner.setGravity(Gravity.CENTER)
+        self._add_text(root, banner)
+        self._add_text(root, self._text(activity, "Подарок", 21, "#FFFFFF", True), 8)
+        self._add_text(root, self._gift_tile(activity, 0), 8)
+        self._add_text(root, self._text(activity, "Это декоративная карточка для просмотра на твоём устройстве, а не подарок в Telegram.", 11, "#AEB2C3"), 10)
+        return root
+
+    def _build_stars_view(self, activity):
+        root = self._column(activity, 16, "#11131B")
+        banner = self._text(activity, "ДЕМО · ЛОКАЛЬНО · НЕ ОПЛАЧЕНО И НЕ ОТПРАВЛЕНО", 10, "#F2C879", True)
+        banner.setGravity(Gravity.CENTER)
+        self._add_text(root, banner)
+        self._add_text(root, self._text(activity, "Предпросмотр сообщения за Stars", 18, "#FFFFFF", True), 8)
+
+        bubble = self._column(activity, 12, "#252B42")
+        self._add_text(bubble, self._text(activity, "Message for ⭐ " + self._number("stars_price", "10000"), 14, "#B9C9F5", True))
+        message = str(self.get_setting("stars_message", "Павел Дуров, когда новые подарки?")).strip()
+        if not message:
+            message = "Демонстрационное сообщение"
+        self._add_text(bubble, self._text(activity, message, 16, "#FFFFFF"), 6)
+        self._add_text(root, bubble, 10)
+        self._add_text(root, self._text(activity, "Макет имитирует только внешний вид карточки. Списания Stars и отправки сообщения нет.", 11, "#AEB2C3"), 10)
+        return root
+
+    def _show_preview(self, context: Dict[str, Any], kind: str):
+        try:
+            fragment = None
+            if isinstance(context, dict):
+                fragment = context.get("fragment")
+            if fragment is None:
+                fragment = get_last_fragment()
+            if fragment is None:
+                self.logger.warning("No active fragment; cannot show local preview")
+                return
+            activity = fragment.getParentActivity()
+            if activity is None:
+                self.logger.warning("No parent activity; cannot show local preview")
+                return
+
+            if kind == "profile":
+                title = "Моя Stars-витрина"
+                view = self._build_profile_view(activity)
+            elif kind == "stars":
+                title = "Сообщение за Stars"
+                view = self._build_stars_view(activity)
+            else:
+                title = "NFT-подарок"
+                view = self._build_gift_view(activity)
+
+            builder = AlertDialogBuilder(activity)
+            builder.set_title(title)
+            builder.set_view(view)
+            builder.set_positive_button("Закрыть", lambda dialog, which: dialog.dismiss())
+            builder.show()
+        except Exception:
+            self.logger.exception("Failed to show local preview")

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "Stars & Gifts Local",
+  "description": "Локальная витрина подарков и Stars-превью для exteraGram.",
+  "author": "Local demo",
+  "homepage": "https://github.com/ssirius8848-commits/star-gift-showcase-1.11",
+  "plugins": [
+    {
+      "id": "stars_gifts_local",
+      "name": "Stars & Gifts Local",
+      "description": "Настраиваемая локальная витрина Pepe/NFT и демо-сообщение за Stars. Ничего не отправляет.",
+      "author": "Local demo",
+      "version": "1.0.0",
+      "icon": "exteraPlugins/1",
+      "app_version": ">=12.5.1",
+      "sdk_version": ">=1.4.4.3",
+      "category": [
+        "appearance",
+        "fun"
+      ],
+      "file": "stars_gifts_local.plugin",
+      "sha256": "856caa0caae1a6c1203c2268c135f1017fc7460f513f6a0b7aa0e0d0744a49e1",
+      "size": 14175,
+      "updated_at": "2026-11-29T12:01:26Z"
+    }
+  ]
+}
